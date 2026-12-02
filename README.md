@@ -18,3 +18,7 @@ Link for more details: https://docs.google.com/document/d/1POzYuxuCkPiZriyQaHylA
 - **Backend:** Python (Flask)
 - **Frontend:** HTML and CSS
 - **Database:** PostgreSQL
+
+## How to access Tanktrack
+
+---- (i add dari diane)
