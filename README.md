@@ -1,5 +1,3 @@
-# Tanktrack
-
 # TankTrack – Inventory, Sales, and Payment Management System
 
 TankTrack is a web-based Inventory, Sales, and Payment Management System developed for **Dragons Den Ornamental Fish Trading Co.** The system is designed to help the business owners manage daily operations by organizing product inventory, customer records, sales transactions, reservations, and payments in one centralized platform. It also includes a specialized Fish Health and Mortality Tracking System to help monitor the health conditions of ornamental fish and maintain mortality records.
@@ -33,6 +31,15 @@ TankTrack is designed for the three owners of Dragons Den Ornamental Fish Tradin
 ## Project Purpose
 
 The project aims to improve the management of inventory, sales, reservations, and payments by replacing manual record-keeping with a centralized web-based system. Through its Fish Health and Mortality Tracking System, TankTrack also addresses the specific needs of an ornamental fish trading business by allowing owners to monitor fish health, record mortality, and keep inventory information updated.
+
+## Developers
+
+| Name | Role |
+|---|---|
+| Diane Beatrice Al-kasem | Lead Programmer |
+| Dave John P. Cadigal | Assistant Programmer |
+| Vince Diwetes | UI Developer |
+| Jemebriks Osorio | Documenter |
 
 ## Project Status
 
