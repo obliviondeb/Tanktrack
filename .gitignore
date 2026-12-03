@@ -1,0 +1,8 @@
+.env
+venv/
+__pycache__/
+*.pyc
+.vscode/
+venv/
+schema_backup/
+cloudflared-windows-amd64.exe

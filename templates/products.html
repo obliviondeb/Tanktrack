@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Products</h1>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}
+    <div class="msg {{ cat }}">{{ msg }}</div>
+  {% endfor %}
+{% endwith %}
+
+<form method="get" action="/products" class="row">
+  <input type="text" name="q" value="{{ search }}" placeholder="Search products...">
+  <button class="btn" type="submit">Search</button>
+</form>
+
+<table>
+  <tr><th>Product</th><th>Category</th><th>Price (₱)</th><th>Stock</th><th></th><th></th></tr>
+  {% for p in products %}
+  <tr class="{{ 'low' if p.Stock <= p.ReorderLevel }}">
+    <td>{{ p.ProductName }}</td>
+    <td>{{ p.CategoryName }}</td>
+    <td>{{ "{:,.2f}".format(p.Price) }}</td>
+    <td>
+      <form method="post" action="/products/{{ p.ProductID }}/stock" class="row">
+        <input type="number" name="stock" value="{{ p.Stock }}" min="0" class="small">
+        <button class="btn small-btn" type="submit">Save</button>
+      </form>
+    </td>
+    <td>{% if p.Stock <= p.ReorderLevel %}<span class="badge">Low stock</span>{% endif %}</td>
+    <td>
+      <form method="post" action="/products/{{ p.ProductID }}/delete"
+            onsubmit="return confirm('Delete {{ p.ProductName }}?')">
+        <button class="btn red" type="submit">Delete</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h2>Add a product</h2>
+<form method="post" action="/products/add" class="addform">
+  <input type="text" name="name" placeholder="Product name" required>
+  <select name="category" required>
+    {% for c in categories %}
+    <option value="{{ c.CategoryID }}">{{ c.CategoryName }}</option>
+    {% endfor %}
+  </select>
+  <input type="number" name="price" placeholder="Price" step="0.01" min="0.01" required>
+  <input type="number" name="stock" placeholder="Stock" min="0" value="0" required>
+  <input type="number" name="reorder" placeholder="Reorder level" min="0" value="5" required>
+  <button class="btn" type="submit">Add</button>
+</form>
+{% endblock %}

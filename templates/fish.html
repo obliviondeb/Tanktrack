@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Fish Care &amp; Health</h1>
+<p>Health status, care tips and fun facts for every fish we sell.</p>
+<div class="cards">
+  {% for f in fish %}
+  <a class="card" href="/fish/{{ f.ProductID }}">
+    <h3>{{ f.ProductName }}</h3>
+    <div class="muted">{{ f.CategoryName }} · Stock: {{ f.Stock }}</div>
+    {% if f.Health %}
+      <span class="hbadge {{ f.Health|lower }}">{{ f.Health }}</span>
+    {% else %}
+      <span class="hbadge none">No health record</span>
+    {% endif %}
+    {% if not f.HasCare %}<div class="muted">No care guide yet</div>{% endif %}
+  </a>
+  {% else %}
+  <p>No fish found.</p>
+  {% endfor %}
+</div>
+{% endblock %}

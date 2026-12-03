@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Low-stock list</h1>
+<p class="muted">Products at or below their reorder level.</p>
+
+{% if products %}
+<table>
+  <tr><th>Product</th><th>Category</th><th>Stock</th><th>Reorder level</th><th>Update stock</th></tr>
+  {% for p in products %}
+  <tr class="low">
+    <td>{{ p.ProductName }}</td><td>{{ p.CategoryName }}</td>
+    <td>{{ p.Stock }}</td><td>{{ p.ReorderLevel }}</td>
+    <td>
+      <form method="post" action="/products/{{ p.ProductID }}/stock" class="row">
+        <input type="number" name="stock" value="{{ p.Stock }}" min="0" class="small">
+        <button class="btn small-btn" type="submit">Save</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>🎉 Everything is above its reorder level.</p>
+{% endif %}
+{% endblock %}

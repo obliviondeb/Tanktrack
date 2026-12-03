@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Customers</h1>
+
+<form method="get" action="/customers" class="row">
+  <input type="text" name="q" value="{{ search }}" placeholder="Search name or contact no...">
+  <button class="btn" type="submit">Search</button>
+</form>
+
+<table>
+  <tr><th>Name</th><th>Contact No.</th></tr>
+  {% for c in customers %}
+  <tr><td>{{ c.FullName }}</td><td>{{ c.ContactNo }}</td></tr>
+  {% else %}
+  <tr><td colspan="2">No customers found.</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Add a customer</h2>
+<form method="post" action="/customers/add" class="addform">
+  <input type="text" name="name" placeholder="Full name" required>
+  <input type="text" name="contact" placeholder="Contact number" required>
+  <button class="btn" type="submit">Add</button>
+</form>
+{% endblock %}

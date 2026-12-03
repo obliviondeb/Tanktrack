@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Record a Sale</h1>
+
+<form method="post" action="/sales/new">
+  <div class="addform">
+    <select name="channel">
+      <option>Store</option>
+      <option>Online</option>
+    </select>
+    <select name="sale_type">
+      <option>Retail</option>
+      <option>Wholesale</option>
+    </select>
+    <select name="customer">
+      <option value="">Walk-in (no customer)</option>
+      {% for c in customers %}
+      <option value="{{ c.CustomerID }}">{{ c.FullName }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <table style="margin-top:16px">
+    <tr><th>Product</th><th>Price (₱)</th><th>Available</th><th>Quantity</th></tr>
+    {% for p in products %}
+    <tr>
+      <td>{{ p.ProductName }}</td>
+      <td>{{ "{:,.2f}".format(p.Price) }}</td>
+      <td>{{ p.Available }}</td>
+      <td>
+        {% if p.Available > 0 %}
+        <input type="number" name="qty_{{ p.ProductID }}" min="0" max="{{ p.Available }}" value="0" class="small">
+        {% else %}<span class="badge">Out of stock</span>{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+
+  <div class="addform" style="margin-top:16px">
+    <input type="number" name="paid" step="0.01" min="0" placeholder="Amount paid now (₱)">
+    <button class="btn" type="submit">Save sale</button>
+  </div>
+</form>
+
+<<h2>Recent sales</h2>
+<table>
+  <tr><th>#</th><th>Date</th><th>Customer</th><th>Channel / Type</th><th>Total (₱)</th>
+      <th>Paid (₱)</th><th>Balance (₱)</th><th>Status</th><th>By</th></tr>
+  {% for s in recent %}
+  <tr>
+    <td><a href="/sales/{{ s.SaleID }}">#{{ s.SaleID }}</a></td>
+    <td>{{ s.SaleDateTime.strftime("%b %d, %I:%M %p") }}</td>
+    <td>{{ s.Customer }}</td>
+    <td>{{ s.Channel }} / {{ s.SaleType }}</td>
+    <td>{{ "{:,.2f}".format(s.Total) }}</td>
+    <td>{{ "{:,.2f}".format(s.Paid) }}</td>
+    <td>{{ "{:,.2f}".format(s.Total - s.Paid) }}</td>
+    <td>{% if s.Paid >= s.Total %}<span class="badge green">Paid</span>{% else %}<span class="badge">Pending</span>{% endif %}</td>
+    <td>{{ s.OwnerName }}</td>
+  </tr>
+  {% if s.Paid < s.Total %}
+  <tr class="actionrow"><td colspan="9">
+    <form method="post" action="/sales/{{ s.SaleID }}/pay" class="row">
+      <input type="number" name="amount" step="0.01" min="0.01" max="{{ s.Total - s.Paid }}" placeholder="Payment (₱)" required>
+      <button class="btn small-btn" type="submit">Add payment</button>
+    </form>
+  </td></tr>
+  {% endif %}
+  {% else %}
+  <tr><td colspan="9">No sales yet.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

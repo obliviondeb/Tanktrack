@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Reports</h1>
+
+<form method="get" action="/reports" class="row noprint">
+  <label for="day"><strong>Date</strong></label>
+  <input type="date" id="day" name="day" value="{{ day }}">
+  <button class="btn" type="submit">Show</button>
+  <button class="btn" type="button" onclick="window.print()">Print</button>
+</form>
+
+<div class="infogrid">
+  <div class="infobox"><h3>Sales total</h3>₱{{ "{:,.2f}".format(day_total) }}</div>
+  <div class="infobox"><h3>Number of sales</h3>{{ day_count }}</div>
+  <div class="infobox"><h3>Payments received (incl. deposits)</h3>₱{{ "{:,.2f}".format(payments) }}</div>
+</div>
+
+<h2>Daily sales · {{ day.strftime("%B %d, %Y") }}</h2>
+<table>
+  <tr><th>Channel</th><th>Type</th><th>Sales</th><th>Total (₱)</th></tr>
+  {% for r in daily %}
+  <tr>
+    <td>{{ r.Channel }}</td><td>{{ r.SaleType }}</td>
+    <td>{{ r.sales }}</td><td>{{ "{:,.2f}".format(r.total) }}</td>
+  </tr>
+  {% endfor %}
+  <tr><td colspan="2"><strong>Total</strong></td>
+      <td><strong>{{ day_count }}</strong></td>
+      <td><strong>{{ "{:,.2f}".format(day_total) }}</strong></td></tr>
+</table>
+
+<h2>Best sellers · {{ week_start.strftime("%b %d") }} to {{ day.strftime("%b %d, %Y") }}</h2>
+<table>
+  <tr><th>#</th><th>Product</th><th>Quantity sold</th><th>Sales (₱)</th></tr>
+  {% for b in best %}
+  <tr>
+    <td>{{ loop.index }}</td><td>{{ b.ProductName }}</td>
+    <td>{{ b.qty }}</td><td>{{ "{:,.2f}".format(b.revenue) }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4">No sales in this period.</td></tr>
+  {% endfor %}
+</table>
+
+<h2>Current stock levels</h2>
+<table>
+  <tr><th>Product</th><th>Category</th><th>Stock</th><th>Reserved</th><th>Available</th><th>Reorder level</th><th></th></tr>
+  {% for s in stock %}
+  <tr class="{{ 'low' if s.Stock <= s.ReorderLevel }}">
+    <td>{{ s.ProductName }}</td><td>{{ s.CategoryName }}</td>
+    <td>{{ s.Stock }}</td><td>{{ s.reserved }}</td>
+    <td>{{ s.Stock - s.reserved }}</td><td>{{ s.ReorderLevel }}</td>
+    <td>{% if s.Stock <= s.ReorderLevel %}<span class="badge">Low stock</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

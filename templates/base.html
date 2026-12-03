@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <title>TankTrack</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+  <script>
+    document.querySelectorAll('form[method="post"]').forEach(function (f) {
+      var i = document.createElement('input');
+      i.type = 'hidden';
+      i.name = 'csrf_token';
+      i.value = document.querySelector('meta[name="csrf-token"]').content;
+      f.appendChild(i);
+    });
+  </script>
+<body>
+  <div class="bubble b1"></div>
+  <div class="bubble b2"></div>
+  <div class="bubble b3"></div>
+  <div class="bubble b4"></div>
+  <nav>
+    <span class="brand">🐟 TankTrack</span>
+    <a href="/">Dashboard</a>
+    <a href="/products">Products</a>
+    <a href="/fish">Fish Care</a>
+    <a href="#">Customers</a>
+    <a href="#">Sales</a>
+    <a href="/reservations">Reservations</a>
+    <a href="/low-stock">Low Stock</a>
+    <a href="/reports">Reports</a>
+      <!-- fish shape, drawn once and reused -->
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="fishshape" viewBox="0 0 120 60">
+      <path d="M34 30 L4 8 Q14 30 4 52Z" fill="currentColor"/>
+      <path d="M30 30 Q50 6 85 12 Q108 18 114 30 Q108 42 85 48 Q50 54 30 30Z" fill="currentColor"/>
+      <path d="M55 14 Q66 -2 82 12Z" fill="currentColor" opacity=".85"/>
+      <ellipse cx="72" cy="21" rx="24" ry="6" fill="#fff" opacity=".45"/>
+      <circle cx="98" cy="27" r="5" fill="#fff"/>
+      <circle cx="99" cy="27" r="2.5" fill="#12405c"/>
+    </symbol>
+  </svg>
+
+  <div class="fish f1" style="color:#ff9a3c"><svg viewBox="0 0 120 60"><use href="#fishshape"/></svg></div>
+  <div class="fish f2" style="color:#35c3f0"><svg viewBox="0 0 120 60"><use href="#fishshape"/></svg></div>
+  <div class="fish f3" style="color:#ffd84a"><svg viewBox="0 0 120 60"><use href="#fishshape"/></svg></div>
+  <div class="fish f4" style="color:#ff7fb0"><svg viewBox="0 0 120 60"><use href="#fishshape"/></svg></div>
+  </nav>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

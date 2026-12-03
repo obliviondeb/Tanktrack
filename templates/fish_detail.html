@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/fish">← All fish</a></p>
+<h1>{{ p.ProductName }}</h1>
+<p class="muted">{{ p.CategoryName }} · Stock: {{ p.Stock }}</p>
+
+<h2>Health status</h2>
+{% if logs %}
+  <span class="hbadge big {{ logs[0].Status|lower }}">{{ logs[0].Status }}</span>
+  <span class="muted">updated {{ logs[0].LogDate.strftime("%b %d, %I:%M %p") }} by {{ logs[0].FullName }}</span>
+{% else %}
+  <span class="hbadge big none">No health record yet</span>
+{% endif %}
+
+<form method="post" action="/fish/{{ p.ProductID }}/health" class="addform" style="margin-top:12px">
+  <select name="status">
+    {% for s in statuses %}<option>{{ s }}</option>{% endfor %}
+  </select>
+  <input type="text" name="notes" size="40" placeholder="Notes (e.g. white spots, not eating)">
+  <button class="btn" type="submit">Update health</button>
+</form>
+
+{% if logs %}
+<table style="margin-top:16px">
+  <tr><th>Date</th><th>Status</th><th>Notes</th><th>By</th></tr>
+  {% for l in logs %}
+  <tr>
+    <td>{{ l.LogDate.strftime("%b %d, %I:%M %p") }}</td>
+    <td><span class="hbadge {{ l.Status|lower }}">{{ l.Status }}</span></td>
+    <td>{{ l.Notes or "-" }}</td>
+    <td>{{ l.FullName }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if care %}
+<div class="infogrid">
+  {% if care.TempMin is not none %}
+  <div class="infobox"><h3>🌡 Temperature</h3>{{ care.TempMin }} – {{ care.TempMax }} °C</div>
+  {% endif %}
+  {% if care.PhMin is not none %}
+  <div class="infobox"><h3>💧 pH level</h3>{{ care.PhMin }} – {{ care.PhMax }}</div>
+  {% endif %}
+</div>
+
+<h2>🐟 How to take care of it</h2>
+<ul>{% for line in care.CareTips.splitlines() if line.strip() %}<li>{{ line }}</li>{% endfor %}</ul>
+
+<h2>⚠️ What usually causes death</h2>
+<ul>{% for line in care.CauseOfDeath.splitlines() if line.strip() %}<li>{{ line }}</li>{% endfor %}</ul>
+
+<h2>✨ Fun facts</h2>
+<ul>{% for line in care.FunFacts.splitlines() if line.strip() %}<li>{{ line }}</li>{% endfor %}</ul>
+{% else %}
+<p>No care guide yet. Add one below.</p>
+{% endif %}
+
+<details>
+  <summary>{{ 'Edit' if care else 'Add' }} care guide</summary>
+  <form method="post" action="/fish/{{ p.ProductID }}/care" class="careform">
+    <div class="addform">
+      <input type="number" step="0.1" name="tempmin" placeholder="Min temp °C" value="{{ care.TempMin if care and care.TempMin is not none else '' }}">
+      <input type="number" step="0.1" name="tempmax" placeholder="Max temp °C" value="{{ care.TempMax if care and care.TempMax is not none else '' }}">
+      <input type="number" step="0.1" name="phmin" placeholder="Min pH" value="{{ care.PhMin if care and care.PhMin is not none else '' }}">
+      <input type="number" step="0.1" name="phmax" placeholder="Max pH" value="{{ care.PhMax if care and care.PhMax is not none else '' }}">
+    </div>
+    <label>Care tips (one per line)</label>
+    <textarea name="care_tips" rows="6" required>{{ care.CareTips if care else '' }}</textarea>
+    <label>Common causes of death (one per line)</label>
+    <textarea name="cause_of_death" rows="6" required>{{ care.CauseOfDeath if care else '' }}</textarea>
+    <label>Fun facts (one per line)</label>
+    <textarea name="fun_facts" rows="5" required>{{ care.FunFacts if care else '' }}</textarea>
+    <button class="btn" type="submit">Save care guide</button>
+  </form>
+</details>
+{% endblock %}

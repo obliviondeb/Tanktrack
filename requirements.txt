@@ -1,1 +1,6 @@
+Flask
+Werkzeug
+psycopg2-binary
+python-dotenv
+Flask-WTF
 

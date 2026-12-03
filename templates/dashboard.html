@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+<p class="muted">{{ today.strftime("%A, %B %d, %Y") }}</p>
+
+<div class="infogrid">
+  <a class="infobox" href="/reports">
+    <h3>💰 Sales today</h3>₱{{ "{:,.2f}".format(sales_today.total) }}
+    <div class="sub">{{ sales_today.n }} sale(s)</div>
+  </a>
+  <a class="infobox" href="/reports">
+    <h3>📥 Payments received today</h3>₱{{ "{:,.2f}".format(paid_today) }}
+    <div class="sub">includes deposits</div>
+  </a>
+  <a class="infobox {{ 'warn' if pending_n }}" href="/sales">
+    <h3>⏳ Pending sales</h3>{{ pending_n }}
+    <div class="sub">₱{{ "{:,.2f}".format(pending_balance) }} unpaid</div>
+  </a>
+  <a class="infobox" href="/reservations">
+    <h3>📌 Active reservations</h3>{{ active_res }}
+  </a>
+  <a class="infobox {{ 'warn' if low_n }}" href="/low-stock">
+    <h3>📉 Low-stock items</h3>{{ low_n }}
+  </a>
+</div>
+
+<div class="addform" style="margin-top:20px">
+  <a class="btn" href="/sales">Record a sale</a>
+  <a class="btn" href="/reservations">New reservation</a>
+  <a class="btn" href="/customers">Add customer</a>
+</div>
+
+<h2>Oldest pending sales</h2>
+{% if pending %}
+<table>
+  <tr><th>#</th><th>Date</th><th>Customer</th><th>Total (₱)</th><th>Paid (₱)</th><th>Balance (₱)</th></tr>
+  {% for s in pending %}
+  <tr>
+    <td><a href="/sales/{{ s.SaleID }}">#{{ s.SaleID }}</a></td>
+    <td>{{ s.SaleDateTime.strftime("%b %d, %I:%M %p") }}</td>
+    <td>{{ s.Customer }}</td>
+    <td>{{ "{:,.2f}".format(s.total) }}</td>
+    <td>{{ "{:,.2f}".format(s.paid) }}</td>
+    <td>{{ "{:,.2f}".format(s.total - s.paid) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>🎉 No pending sales.</p>
+{% endif %}
+
+<h2>Fish needing attention</h2>
+{% if attention %}
+<table>
+  <tr><th>Fish</th><th>Latest health status</th></tr>
+  {% for f in attention %}
+  <tr>
+    <td><a href="/fish/{{ f.ProductID }}">{{ f.ProductName }}</a></td>
+    <td><span class="hbadge {{ f.Status|lower }}">{{ f.Status }}</span></td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p>All fish with a health record are marked healthy.</p>
+{% endif %}
+{% endblock %}

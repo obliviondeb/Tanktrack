@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<p><a href="/sales">← All sales</a></p>
+<h1>Sale #{{ sale.SaleID }}
+  {% if paid >= total %}<span class="badge green">Paid</span>{% else %}<span class="badge">Pending</span>{% endif %}
+</h1>
+
+<table>
+  <tr><th>Date</th><td>{{ sale.SaleDateTime.strftime("%B %d, %Y, %I:%M %p") }}</td></tr>
+  <tr><th>Customer</th><td>{{ sale.Customer }}{% if sale.ContactNo %} · {{ sale.ContactNo }}{% endif %}</td></tr>
+  <tr><th>Channel / Type</th><td>{{ sale.Channel }} / {{ sale.SaleType }}</td></tr>
+  <tr><th>Recorded by</th><td>{{ sale.OwnerName }}</td></tr>
+  {% if reservation %}
+  <tr><th>From reservation</th><td>Reservation #{{ reservation.ReservationID }}, reserved {{ reservation.ReservedDate.strftime("%b %d, %Y") }}</td></tr>
+  {% endif %}
+</table>
+
+<h2>Items</h2>
+<table>
+  <tr><th>Product</th><th>Qty</th><th>Unit price (₱)</th><th>Subtotal (₱)</th></tr>
+  {% for i in items %}
+  <tr>
+    <td>{{ i.ProductName }}</td><td>{{ i.Quantity }}</td>
+    <td>{{ "{:,.2f}".format(i.UnitPrice) }}</td>
+    <td>{{ "{:,.2f}".format(i.Subtotal) }}</td>
+  </tr>
+  {% endfor %}
+  <tr><td colspan="3"><strong>Total</strong></td><td><strong>{{ "{:,.2f}".format(total) }}</strong></td></tr>
+</table>
+
+<h2>Payments</h2>
+<table>
+  <tr><th>Date</th><th>Amount (₱)</th><th>Type</th></tr>
+  {% for p in payments %}
+  <tr>
+    <td>{{ p.PaymentDate.strftime("%b %d, %Y, %I:%M %p") }}</td>
+    <td>{{ "{:,.2f}".format(p.Amount) }}</td>
+    <td>{% if p.ReservationID %}Deposit on reservation #{{ p.ReservationID }}{% else %}Payment on sale{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="3">No payments yet.</td></tr>
+  {% endfor %}
+  <tr><td><strong>Paid</strong></td><td><strong>{{ "{:,.2f}".format(paid) }}</strong></td><td></td></tr>
+  <tr><td><strong>Balance</strong></td><td><strong>{{ "{:,.2f}".format(total - paid) }}</strong></td><td></td></tr>
+</table>
+
+{% if paid < total %}
+<form method="post" action="/sales/{{ sale.SaleID }}/pay" class="addform noprint" style="margin-top:14px">
+  <input type="number" name="amount" step="0.01" min="0.01" max="{{ total - paid }}" placeholder="Payment (₱)" required>
+  <button class="btn" type="submit">Add payment</button>
+</form>
+{% endif %}
+
+<div class="noprint" style="margin-top:18px">
+  <button class="btn" type="button" onclick="window.print()">Print</button>
+</div>
+{% endblock %}
