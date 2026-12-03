@@ -8,10 +8,10 @@ Link for more details: https://docs.google.com/document/d/1POzYuxuCkPiZriyQaHylA
 
 | Name | Role |
 |---|---|
-| Diane Beatrice Al-kasem | Database Lead, Backend Lead |
+| Diane Beatrice Al kasem | Database Lead, Backend Lead |
 | Dave John P. Cadigal | Frontend Lead, Design Documenter |
 | Vince Diwetes | Paper Lead |
-| Jemebriks Osorio | QA and Repo maintainer |
+| Jemebricks Osorio | QA and Repo maintainer |
 
 ## Technology Stack
 
