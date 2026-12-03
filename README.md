@@ -21,8 +21,6 @@ Link for more details: https://docs.google.com/document/d/1POzYuxuCkPiZriyQaHylA
 
 ## How to access Tanktrack
 
-## How to Access TankTrack
-
 ### Prerequisites
 Make sure the following are installed on your computer:
 - Python
