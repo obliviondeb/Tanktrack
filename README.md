@@ -21,6 +21,68 @@ Link for more details: https://docs.google.com/document/d/1POzYuxuCkPiZriyQaHylA
 
 ## How to access Tanktrack
 
----- (i add dari diane)
+## How to Access TankTrack
+
+### Prerequisites
+Make sure the following are installed on your computer:
+- Python
+- PostgreSQL
+- Git
+
+### 1. Clone the Repository
+
+Open your terminal and run:
+
+```bash
+git clone https://github.com/obliviondeb/Tanktrack.git
+```
+
+Navigate to the project folder:
+
+```bash
+cd Tanktrack
+```
+
+### 2. Create a Virtual Environment
+
+```bash
+python -m venv venv
+```
+
+Activate the virtual environment (Windows):
+
+```powershell
+venv\Scripts\activate
+```
+
+### 3. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Configure Environment Variables
+
+Create your own `.env` file:
+
+```powershell
+copy .env.example .env
+```
+
+Open the `.env` file and configure your PostgreSQL database credentials.
+
+**Note:** Never upload or share your `.env` file because it contains sensitive configuration information.
+
+### 5. Set Up the Database
+
+Create a PostgreSQL database named `tanktrack`.
+
+Import the database structure using:
+
+```bash
+psql -U postgres -d tanktrack -f schema.sql
+```
+
+Make sure the database credentials
 
 ## Project Structure
