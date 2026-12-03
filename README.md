@@ -84,3 +84,57 @@ psql -U postgres -d tanktrack -f schema.sql
 Make sure the database credentials
 
 ## Project Structure
+## Project Structure
+
+```text
+Tanktrack/
+│
+├── database/
+│   └── category_tables.sql
+│
+├── static/
+│   └── style.css
+│
+├── templates/
+│   ├── base.html
+│   ├── customers.html
+│   ├── dashboard.html
+│   ├── fish.html
+│   ├── fish_detail.html
+│   ├── login.html
+│   ├── low_stock.html
+│   ├── products.html
+│   ├── reports.html
+│   ├── reservations.html
+│   ├── sale_detail.html
+│   └── sales.html
+│
+├── .env.example
+├── .gitignore
+├── app.py
+├── chang_password.py
+├── create_user.py
+├── db.py
+├── README.md
+├── requirements.txt
+├── schema.sql
+└── Tanktrack.py
+```
+
+### File and Folder Description
+
+| File/Folder | Description |
+|---|---|
+| `database/` | Contains additional SQL scripts for database tables. |
+| `static/` | Stores static files such as CSS stylesheets. |
+| `templates/` | Contains HTML templates used for the web interface. |
+| `.env.example` | Provides a template for environment variables. |
+| `.gitignore` | Specifies files and folders excluded from Git. |
+| `app.py` | Main Flask application. |
+| `chang_password.py` | Handles password-changing functionality. |
+| `create_user.py` | Script for creating user accounts. |
+| `db.py` | Handles PostgreSQL database connections. |
+| `README.md` | Contains project information and setup instructions. |
+| `requirements.txt` | Lists the Python dependencies. |
+| `schema.sql` | Contains the PostgreSQL database structure. |
+| `Tanktrack.py` | Additional Python file included in the repository. |
