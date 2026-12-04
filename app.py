@@ -189,7 +189,8 @@ def login():
 
         FAILED.setdefault(key, []).append(time.time())
         flash("Wrong username or password.", "error")
-        return render_template("login.html")
+        
+    return render_template("login.html")
 
 
 @app.route("/logout", methods=["POST"])
