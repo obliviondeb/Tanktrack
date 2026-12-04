@@ -2,12 +2,6 @@
 {% block content %}
 <h1>Products</h1>
 
-{% with messages = get_flashed_messages(with_categories=true) %}
-  {% for cat, msg in messages %}
-    <div class="msg {{ cat }}">{{ msg }}</div>
-  {% endfor %}
-{% endwith %}
-
 <form method="get" action="/products" class="row">
   <input type="text" name="q" value="{{ search }}" placeholder="Search products...">
   <button class="btn" type="submit">Search</button>
@@ -22,6 +16,7 @@
     <td>{{ "{:,.2f}".format(p.Price) }}</td>
     <td>
       <form method="post" action="/products/{{ p.ProductID }}/stock" class="row">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"> <!-- added -->
         <input type="number" name="stock" value="{{ p.Stock }}" min="0" class="small">
         <button class="btn small-btn" type="submit">Save</button>
       </form>
@@ -29,7 +24,8 @@
     <td>{% if p.Stock <= p.ReorderLevel %}<span class="badge">Low stock</span>{% endif %}</td>
     <td>
       <form method="post" action="/products/{{ p.ProductID }}/delete"
-            onsubmit="return confirm('Delete {{ p.ProductName }}?')">
+            onsubmit="return confirm('Delete this product?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"> <!-- added -->
         <button class="btn red" type="submit">Delete</button>
       </form>
     </td>
@@ -39,6 +35,7 @@
 
 <h2>Add a product</h2>
 <form method="post" action="/products/add" class="addform">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"> <!-- added -->
   <input type="text" name="name" placeholder="Product name" required>
   <select name="category" required>
     {% for c in categories %}

@@ -75,11 +75,18 @@ def login():
             session.clear()
             session["user_id"] = u["UserID"]
             session["user_name"] = u["FullName"]
-            session.permanent = True
+            session.permanent = False   # login ends when the browser closes
             return redirect("/")
         FAILED.setdefault(key, []).append(time.time())
         flash("Wrong username or password.", "error")
     return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    flash("You have been logged out.", "ok")
+    return redirect("/login")
 
 
 @app.route("/")
