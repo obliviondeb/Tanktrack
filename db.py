@@ -1,3 +1,4 @@
+
 import os
 import psycopg2
 from dotenv import load_dotenv
@@ -7,7 +8,7 @@ load_dotenv()
 
 
 class CIDict(dict):
-    """A dict that ignores upper/lower case, so p.ProductName still works."""
+    """A dict that ignores upper/lower case."""
     def __getitem__(self, key):
         return dict.__getitem__(self, key.lower())
 
@@ -31,6 +32,10 @@ class DictCursor(_cursor):
 
 def get_conn():
     return psycopg2.connect(
-        host=os.environ["DB_HOST"], port=os.environ["DB_PORT"],
-        user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"],
-        dbname=os.environ["DB_NAME"], cursor_factory=DictCursor)
+        host=os.environ["DB_HOST"],
+        port=os.environ["DB_PORT"],
+        user=os.environ["DB_USER"],
+        password=os.environ["DB_PASSWORD"],
+        dbname=os.environ["DB_NAME"],
+        cursor_factory=DictCursor
+    )

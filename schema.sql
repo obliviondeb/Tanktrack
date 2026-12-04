@@ -69,6 +69,16 @@ CREATE TABLE public.category (
 --
 -- Name: category_categoryid_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
+-- Default product categories
+INSERT INTO public.category (categoryname, isfish)
+VALUES
+    ('Freshwater Fish', TRUE),
+    ('Saltwater Fish', TRUE),
+    ('Fish Food', FALSE),
+    ('Aquarium Accessories', FALSE),
+    ('Aquarium Equipment', FALSE),
+    ('Fish Medicine', FALSE)
+ON CONFLICT (categoryname) DO NOTHING;
 
 CREATE SEQUENCE public.category_categoryid_seq
     AS integer

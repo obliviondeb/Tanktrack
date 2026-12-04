@@ -9,6 +9,7 @@ from flask import Flask, render_template, redirect, request, flash, session
 from flask_wtf.csrf import CSRFProtect, CSRFError
 from psycopg2 import errors as pg_errors
 from werkzeug.security import check_password_hash
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from db import get_conn
 
@@ -27,8 +28,8 @@ csrf = CSRFProtect(app)
 
 @app.errorhandler(CSRFError)
 def csrf_error(e):
-    flash("Your session expired. Please try again.", "error")
-    return redirect(request.referrer or "/login")
+    print("CSRF ERROR:", e.description)
+    return f"CSRF Error: {e.description}", 400
 
 
 @app.after_request
@@ -158,29 +159,37 @@ def require_login():
         return redirect("/login")
 
 
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
         username = request.form["username"].strip()
         key = (request.remote_addr, username.lower())
+
         if too_many(key):
             flash("Too many failed attempts. Try again in 10 minutes.", "error")
             return render_template("login.html")
+
         conn = get_conn()
         cur = conn.cursor()
-        cur.execute("SELECT * FROM APP_USER WHERE Username = %s", (username,))
+        cur.execute(
+            "SELECT * FROM APP_USER WHERE Username = %s",
+            (username,)
+        )
         u = cur.fetchone()
         conn.close()
+
         if u and check_password_hash(u["PasswordHash"], request.form["password"]):
             FAILED.pop(key, None)
             session.clear()
             session["user_id"] = u["UserID"]
             session["user_name"] = u["FullName"]
-            session.permanent = False   # login ends when the browser closes
+            session.permanent = True
             return redirect("/")
+
         FAILED.setdefault(key, []).append(time.time())
         flash("Wrong username or password.", "error")
-    return render_template("login.html")
+        return render_template("login.html")
 
 
 @app.route("/logout", methods=["POST"])
@@ -955,7 +964,6 @@ def sale_detail(sid):
     return render_template("sale_detail.html", sale=sale, items=items,
                            payments=payments, reservation=reservation,
                            total=total, paid=paid)
-
-
+app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 if __name__ == "__main__":
-    app.run(host=os.getenv("HOST", "127.0.0.1"), port=5000)
+    app.run(host=os.getenv("HOST", "127.0.0.1"), port=5000);

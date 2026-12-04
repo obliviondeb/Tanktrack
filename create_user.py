@@ -5,8 +5,8 @@ from db import get_conn
 full = input("Full name: ")
 user = input("Username: ")
 pw = getpass("Password (typing is hidden): ")
-if len(pw) < 12:
-    raise SystemExit("Password must be at least 12 characters.")
+if len(pw) < 8:
+    raise SystemExit("Password must be at least 8 characters.")
 
 conn = get_conn()
 cur = conn.cursor()
