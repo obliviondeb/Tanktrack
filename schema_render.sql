@@ -60,12 +60,11 @@ ALTER SEQUENCE public.app_user_userid_seq OWNED BY public.app_user.userid;
 
 CREATE TABLE public.category (
     categoryid integer NOT NULL,
-    categoryname character varying(40) NOT NULL
+    categoryname character varying(40) NOT NULL,
+    isfish boolean DEFAULT false NOT NULL
 );
 
 
---
--- Name: category_categoryid_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
 CREATE SEQUENCE public.category_categoryid_seq
@@ -340,8 +339,16 @@ ALTER TABLE ONLY public.app_user ALTER COLUMN userid SET DEFAULT nextval('public
 --
 
 ALTER TABLE ONLY public.category ALTER COLUMN categoryid SET DEFAULT nextval('public.category_categoryid_seq'::regclass);
-
-
+-- Default product categories
+INSERT INTO public.category (categoryname, isfish)
+VALUES
+    ('Freshwater Fish', TRUE),
+    ('Saltwater Fish', TRUE),
+    ('Fish Food', FALSE),
+    ('Aquarium Accessories', FALSE),
+    ('Aquarium Equipment', FALSE),
+    ('Fish Medicine', FALSE)
+ON CONFLICT (categoryname) DO NOTHING;
 --
 -- Name: customer customerid; Type: DEFAULT; Schema: public; Owner: -
 --
