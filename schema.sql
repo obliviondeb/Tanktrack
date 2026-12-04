@@ -61,7 +61,8 @@ ALTER SEQUENCE public.app_user_userid_seq OWNED BY public.app_user.userid;
 
 CREATE TABLE public.category (
     categoryid integer NOT NULL,
-    categoryname character varying(40) NOT NULL
+    categoryname character varying(40) NOT NULL,
+    isfish boolean DEFAULT false NOT NULL
 );
 
 

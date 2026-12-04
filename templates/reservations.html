@@ -4,67 +4,92 @@
 
 <h2>New reservation</h2>
 <form method="post" action="/reservations/new" class="addform">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <select name="customer" required>
-    <option value="">Select customer...</option>
+    <option value="">Choose customer...</option>
     {% for c in customers %}
     <option value="{{ c.CustomerID }}">{{ c.FullName }} ({{ c.ContactNo }})</option>
     {% endfor %}
   </select>
   <select name="product" required>
-    <option value="">Select product...</option>
+    <option value="">Choose product...</option>
     {% for p in products %}
-    <option value="{{ p.ProductID }}" {% if p.Available <= 0 %}disabled{% endif %}>
-      {{ p.ProductName }} · ₱{{ "{:,.2f}".format(p.Price) }} · {{ p.Available }} available
+    <option value="{{ p.ProductID }}" {{ 'disabled' if p.Available <= 0 }}>
+      {{ p.ProductName }} — ₱{{ "{:,.2f}".format(p.Price) }} ({{ p.Available }} available)
     </option>
     {% endfor %}
   </select>
-  <input type="number" name="quantity" min="1" value="1" class="small" required>
-  <input type="number" name="deposit" step="0.01" min="0" placeholder="Deposit (₱)">
+  <input type="number" name="quantity" placeholder="Quantity" min="1" step="1" required>
+  <input type="number" name="deposit" placeholder="Deposit (optional)" min="0" step="0.01">
   <button class="btn" type="submit">Reserve</button>
 </form>
-{% if not customers %}<p class="muted">Add a customer first on the Customers page.</p>{% endif %}
+{% if not customers %}
+<p class="muted">No customers yet. <a href="/customers">Add a customer</a> first.</p>
+{% endif %}
 
-<h2>Reservations</h2>
+<h2>Reservation list</h2>
 <table>
-  <tr><th>#</th><th>Date</th><th>Customer</th><th>Product</th><th>Qty</th>
-      <th>Total (₱)</th><th>Paid (₱)</th><th>Balance (₱)</th><th>Status</th></tr>
+  <tr>
+    <th>#</th><th>Date</th><th>Customer</th><th>Product</th><th>Qty</th>
+    <th>Total (₱)</th><th>Paid (₱)</th><th>Balance (₱)</th><th>Status</th>
+  </tr>
   {% for r in reservations %}
   <tr>
     <td>{{ r.ReservationID }}</td>
-    <td>{{ r.ReservedDate.strftime("%b %d, %I:%M %p") }}</td>
+    <td>{{ r.ReservedDate.strftime('%b %d, %Y %I:%M %p') }}</td>
     <td>{{ r.Customer }}</td>
     <td>{{ r.ProductName }}</td>
     <td>{{ r.Quantity }}</td>
     <td>{{ "{:,.2f}".format(r.Total) }}</td>
     <td>{{ "{:,.2f}".format(r.Paid) }}</td>
-    <td>{{ "{:,.2f}".format(r.Total - r.Paid) }}</td>
+    <td>{{ "{:,.2f}".format(r.Total - r.Paid) if r.Status == 'Active' else '—' }}</td>
     <td>
-      {% if r.Status == 'Active' %}<span class="hbadge observation">Active</span>
-      {% elif r.Status == 'Completed' %}<span class="hbadge healthy">Completed · Sale #{{ r.SaleID }}</span>
-      {% else %}<span class="hbadge none">Cancelled</span>{% endif %}
+      {% if r.Status == 'Active' %}
+        <span class="hbadge observation">Active</span>
+      {% elif r.Status == 'Completed' %}
+        <span class="hbadge healthy">Completed</span>
+        <a href="/sales/{{ r.SaleID }}">Sale #{{ r.SaleID }}</a>
+      {% else %}
+        <span class="hbadge none">Cancelled</span>
+      {% endif %}
     </td>
   </tr>
   {% if r.Status == 'Active' %}
-  <tr class="actionrow"><td colspan="9">
-    <div class="actions">
-      <form method="post" action="/reservations/{{ r.ReservationID }}/pay" class="row">
-        <input type="number" name="amount" step="0.01" min="0.01" placeholder="Payment (₱)" required>
-        <button class="btn small-btn" type="submit">Add payment</button>
-      </form>
-      <form method="post" action="/reservations/{{ r.ReservationID }}/complete" class="row">
-        <select name="channel"><option>Store</option><option>Online</option></select>
-        <select name="sale_type"><option>Retail</option><option>Wholesale</option></select>
-        <button class="btn small-btn" type="submit">Complete → Sale</button>
-      </form>
-      <form method="post" action="/reservations/{{ r.ReservationID }}/cancel" class="row"
-            onsubmit="return confirm('Cancel reservation #{{ r.ReservationID }}?')">
-        <button class="btn red" type="submit">Cancel</button>
-      </form>
-    </div>
-  </td></tr>
+  <tr class="actionrow">
+    <td colspan="9">
+      <div class="actions">
+        {% if r.Paid < r.Total %}
+        <form method="post" action="/reservations/{{ r.ReservationID }}/pay" class="row">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="number" name="amount" placeholder="Amount" min="0.01" step="0.01" class="small" required>
+          <button class="btn small-btn" type="submit">Add payment</button>
+        </form>
+        {% endif %}
+
+        <form method="post" action="/reservations/{{ r.ReservationID }}/complete" class="row">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <select name="channel" required>
+            <option value="Store">Store</option>
+            <option value="Online">Online</option>
+          </select>
+          <select name="sale_type" required>
+            <option value="Retail">Retail</option>
+            <option value="Wholesale">Wholesale</option>
+          </select>
+          <button class="btn small-btn" type="submit">Complete as sale</button>
+        </form>
+
+        <form method="post" action="/reservations/{{ r.ReservationID }}/cancel"
+              onsubmit="return confirm('Cancel reservation #{{ r.ReservationID }}?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn red" type="submit">Cancel</button>
+        </form>
+      </div>
+    </td>
+  </tr>
   {% endif %}
   {% else %}
-  <tr><td colspan="9">No reservations yet.</td></tr>
+  <tr><td colspan="9" class="muted">No reservations yet.</td></tr>
   {% endfor %}
 </table>
 {% endblock %}

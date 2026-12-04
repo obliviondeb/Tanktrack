@@ -2,7 +2,7 @@
 {% block content %}
 <p><a href="/sales">← All sales</a></p>
 <h1>Sale #{{ sale.SaleID }}
-  {% if paid >= total %}<span class="badge green">Paid</span>{% else %}<span class="badge">Pending</span>{% endif %}
+  {% if paid >= total %}<span class="hbadge healthy">Paid</span>{% else %}<span class="badge">Pending</span>{% endif %}
 </h1>
 
 <table>
@@ -46,6 +46,7 @@
 
 {% if paid < total %}
 <form method="post" action="/sales/{{ sale.SaleID }}/pay" class="addform noprint" style="margin-top:14px">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <input type="number" name="amount" step="0.01" min="0.01" max="{{ total - paid }}" placeholder="Payment (₱)" required>
   <button class="btn" type="submit">Add payment</button>
 </form>
