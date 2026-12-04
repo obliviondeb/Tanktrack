@@ -81,8 +81,6 @@ Import the database structure using:
 psql -U postgres -d tanktrack -f schema.sql
 ```
 
-Make sure the database credentials
-
 ## Project Structure
 
 ```text
