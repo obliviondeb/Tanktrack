@@ -12,7 +12,8 @@
     <td>{{ p.Stock }}</td><td>{{ p.ReorderLevel }}</td>
     <td>
       <form method="post" action="/products/{{ p.ProductID }}/stock" class="row">
-        <input type="number" name="stock" value="{{ p.Stock }}" min="0" class="small">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="number" name="stock" value="{{ p.Stock }}" min="0" step="1" class="small">
         <button class="btn small-btn" type="submit">Save</button>
       </form>
     </td>

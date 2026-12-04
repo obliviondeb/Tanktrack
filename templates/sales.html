@@ -3,6 +3,7 @@
 <h1>Record a Sale</h1>
 
 <form method="post" action="/sales/new">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <div class="addform">
     <select name="channel">
       <option>Store</option>
@@ -29,7 +30,7 @@
       <td>{{ p.Available }}</td>
       <td>
         {% if p.Available > 0 %}
-        <input type="number" name="qty_{{ p.ProductID }}" min="0" max="{{ p.Available }}" value="0" class="small">
+        <input type="number" name="qty_{{ p.ProductID }}" min="0" max="{{ p.Available }}" step="1" value="0" class="small">
         {% else %}<span class="badge">Out of stock</span>{% endif %}
       </td>
     </tr>
@@ -42,7 +43,7 @@
   </div>
 </form>
 
-<<h2>Recent sales</h2>
+<h2>Recent sales</h2>
 <table>
   <tr><th>#</th><th>Date</th><th>Customer</th><th>Channel / Type</th><th>Total (₱)</th>
       <th>Paid (₱)</th><th>Balance (₱)</th><th>Status</th><th>By</th></tr>
@@ -55,12 +56,13 @@
     <td>{{ "{:,.2f}".format(s.Total) }}</td>
     <td>{{ "{:,.2f}".format(s.Paid) }}</td>
     <td>{{ "{:,.2f}".format(s.Total - s.Paid) }}</td>
-    <td>{% if s.Paid >= s.Total %}<span class="badge green">Paid</span>{% else %}<span class="badge">Pending</span>{% endif %}</td>
+    <td>{% if s.Paid >= s.Total %}<span class="hbadge healthy">Paid</span>{% else %}<span class="badge">Pending</span>{% endif %}</td>
     <td>{{ s.OwnerName }}</td>
   </tr>
   {% if s.Paid < s.Total %}
   <tr class="actionrow"><td colspan="9">
     <form method="post" action="/sales/{{ s.SaleID }}/pay" class="row">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="number" name="amount" step="0.01" min="0.01" max="{{ s.Total - s.Paid }}" placeholder="Payment (₱)" required>
       <button class="btn small-btn" type="submit">Add payment</button>
     </form>

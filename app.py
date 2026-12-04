@@ -1,4 +1,5 @@
 import os
+import re
 import time
 from datetime import date, datetime, timedelta
 from decimal import Decimal
@@ -6,6 +7,7 @@ from decimal import Decimal
 from dotenv import load_dotenv
 from flask import Flask, render_template, redirect, request, flash, session
 from flask_wtf.csrf import CSRFProtect, CSRFError
+from psycopg2 import errors as pg_errors
 from werkzeug.security import check_password_hash
 
 from db import get_conn
@@ -35,6 +37,105 @@ def security_headers(resp):
     resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Referrer-Policy"] = "same-origin"
     return resp
+
+
+# ---------- INPUT CHECKS ----------
+# Every form value is checked here before it reaches the database, so the
+# user sees a plain message instead of a raw Python or database error.
+CHANNELS = ["Store", "Online"]
+SALE_TYPES = ["Retail", "Wholesale"]
+
+
+class InputError(Exception):
+    """A problem with what the user entered. Its message is safe to show."""
+
+
+def cap(label):
+    return label[0].upper() + label[1:]
+
+
+def whole_number(value, label, minimum=0):
+    text = (value or "").strip()
+    if not re.fullmatch(r"[0-9]{1,9}", text) or int(text) < minimum:
+        raise InputError(f"Enter a whole number of {minimum} or more for {label}.")
+    return int(text)
+
+
+def record_id(value, label):
+    """An ID picked from a dropdown, such as a product or customer."""
+    text = (value or "").strip()
+    if not re.fullmatch(r"[0-9]{1,9}", text) or int(text) < 1:
+        raise InputError(f"Choose a {label}.")
+    return int(text)
+
+
+def optional_record_id(value, label):
+    if not (value or "").strip():
+        return None
+    return record_id(value, label)
+
+
+def money(value, label, allow_zero=False, blank_ok=False):
+    text = (value or "").strip().replace(",", "")
+    if text == "" and blank_ok:
+        return Decimal("0")
+    if text.startswith("-"):
+        raise InputError(f"{cap(label)} cannot be negative.")
+    if not re.fullmatch(r"[0-9]{1,8}(\.[0-9]{1,2})?", text):
+        raise InputError(f"Enter an amount like 150 or 150.50 for {label}.")
+    amount = Decimal(text)
+    if amount == 0 and not allow_zero:
+        raise InputError(f"{cap(label)} must be more than 0.")
+    return amount
+
+
+def optional_decimal(value, label, low, high):
+    """A number with up to one decimal place, such as a temperature or pH. Blank is allowed."""
+    text = (value or "").strip()
+    if text == "":
+        return None
+    if not re.fullmatch(r"[0-9]{1,3}(\.[0-9])?", text):
+        raise InputError(f"Enter a number like 26 or 26.5 for {label}.")
+    number = Decimal(text)
+    if not low <= number <= high:
+        raise InputError(f"{cap(label)} must be between {low} and {high}.")
+    return number
+
+
+def text_field(value, label, max_len=None):
+    text = (value or "").strip()
+    if not text:
+        raise InputError(f"Enter the {label}.")
+    if max_len and len(text) > max_len:
+        raise InputError(f"{cap(label)} must be {max_len} characters or fewer.")
+    return text
+
+
+def contact_number(value):
+    text = (value or "").strip()
+    if not re.fullmatch(r"[0-9+\-() ]{7,15}", text):
+        raise InputError("Enter a valid contact number (7 to 15 digits, spaces, +, - or brackets).")
+    return text
+
+
+def choice(value, label, options):
+    if value not in options:
+        raise InputError(f"Choose a valid {label}.")
+    return value
+
+
+def error_text(e):
+    """Turn any error into a message that is safe and useful to show."""
+    if isinstance(e, InputError):
+        return str(e)
+    if isinstance(e, pg_errors.UniqueViolation):
+        return "That name is already in use."
+    if isinstance(e, pg_errors.ForeignKeyViolation):
+        return "A selected record no longer exists or is still in use."
+    if isinstance(e, pg_errors.CheckViolation):
+        return "One of the values is not allowed. Please check your entries."
+    app.logger.exception("Unexpected error")   # full details go to the terminal
+    return "Something went wrong. Please check your entries and try again."
 
 
 # ---------- LOGIN LIMIT: 5 wrong tries, then a 10-minute wait ----------
@@ -137,6 +238,7 @@ def home():
     cur.execute("""
         SELECT p.ProductID, p.ProductName, h.Status
         FROM PRODUCT p
+        JOIN CATEGORY c ON c.CategoryID = p.CategoryID AND c.IsFish
         JOIN LATERAL (
             SELECT Status FROM FISH_HEALTH_LOG
             WHERE ProductID = p.ProductID
@@ -183,32 +285,40 @@ def add_product():
     f = request.form
     conn = get_conn()
     try:
+        name = text_field(f.get("name"), "product name", 80)
+        category = record_id(f.get("category"), "category")
+        price = money(f.get("price"), "price")
+        stock = whole_number(f.get("stock"), "stock", 0)
+        reorder = whole_number(f.get("reorder"), "reorder level", 0)
         cur = conn.cursor()
         cur.execute("""
             INSERT INTO PRODUCT (ProductName, CategoryID, Price, Stock, ReorderLevel)
             VALUES (%s, %s, %s, %s, %s)
-        """, (f["name"], f["category"], f["price"], f["stock"], f["reorder"]))
+        """, (name, category, price, stock, reorder))
         conn.commit()
         flash("Product added!", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Could not add product: " + str(e), "error")
+        flash("Could not add product: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect(request.referrer or "/products")
-    
+
+
 @app.route("/products/<int:pid>/stock", methods=["POST"])
 def update_stock(pid):
     conn = get_conn()
     try:
         cur = conn.cursor()
-        cur.execute("UPDATE PRODUCT SET Stock = %s WHERE ProductID = %s",
-                    (request.form["stock"], pid))
+        stock = whole_number(request.form.get("stock"), "stock", 0)
+        cur.execute("UPDATE PRODUCT SET Stock = %s WHERE ProductID = %s", (stock, pid))
+        if cur.rowcount == 0:
+            raise InputError("Product not found.")
         conn.commit()
         flash("Stock updated.", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Could not update stock: " + str(e), "error")
+        flash("Could not update stock: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/products")
@@ -225,6 +335,25 @@ def delete_product(pid):
     except Exception:
         conn.rollback()
         flash("Cannot delete: this product is used in a sale or reservation.", "error")
+    finally:
+        conn.close()
+    return redirect("/products")
+
+
+@app.route("/categories/add", methods=["POST"])
+def add_category():
+    conn = get_conn()
+    try:
+        name = text_field(request.form.get("category_name"), "category name", 40)
+        is_fish = request.form.get("is_fish") == "1"
+        cur = conn.cursor()
+        cur.execute("INSERT INTO CATEGORY (CategoryName, IsFish) VALUES (%s, %s)",
+                    (name, is_fish))
+        conn.commit()
+        flash(f"Category '{name}' added" + (" as a fish category." if is_fish else "."), "ok")
+    except Exception as e:
+        conn.rollback()
+        flash("Could not add category: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/products")
@@ -252,12 +381,13 @@ def add_customer():
     try:
         cur = conn.cursor()
         cur.execute("INSERT INTO CUSTOMER (FullName, ContactNo) VALUES (%s, %s)",
-                    (request.form["name"], request.form["contact"]))
+                    (text_field(request.form.get("name"), "customer name", 60),
+                     contact_number(request.form.get("contact"))))
         conn.commit()
         flash("Customer added!", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Could not add customer: " + str(e), "error")
+        flash("Could not add customer: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/customers")
@@ -300,24 +430,30 @@ def sales():
 @app.route("/sales/new", methods=["POST"])
 def new_sale():
     f = request.form
-    items = []
-    for key, val in f.items():
-        if key.startswith("qty_") and val.strip() not in ("", "0"):
-            items.append((int(key[4:]), int(val)))
-    if not items:
-        flash("Pick at least one product and quantity.", "error")
+    try:
+        items = []
+        for key, val in f.items():
+            m = re.fullmatch(r"qty_([0-9]{1,9})", key)
+            if m and val.strip() not in ("", "0"):
+                items.append((int(m.group(1)), whole_number(val, "quantity", 1)))
+        if not items:
+            raise InputError("Pick at least one product and quantity.")
+        paid = money(f.get("paid"), "amount paid", allow_zero=True, blank_ok=True)
+        customer = optional_record_id(f.get("customer"), "customer")
+        channel = choice(f.get("channel"), "channel", CHANNELS)
+        sale_type = choice(f.get("sale_type"), "sale type", SALE_TYPES)
+    except InputError as e:
+        flash("Sale not saved: " + error_text(e), "error")
         return redirect("/sales")
 
     conn = get_conn()
     try:
         cur = conn.cursor()
-        paid = Decimal(f.get("paid") or "0")
         total = Decimal("0")
 
         cur.execute("""INSERT INTO SALE (UserID, CustomerID, Channel, SaleType)
                        VALUES (%s, %s, %s, %s) RETURNING SaleID""",
-                    (session["user_id"], f.get("customer") or None,
-                     f["channel"], f["sale_type"]))
+                    (session["user_id"], customer, channel, sale_type))
         sale_id = cur.fetchone()["SaleID"]
 
         for pid, qty in items:
@@ -325,11 +461,13 @@ def new_sale():
             cur.execute("SELECT ProductName, Price, Stock FROM PRODUCT "
                         "WHERE ProductID = %s FOR UPDATE", (pid,))
             p = cur.fetchone()
+            if not p:
+                raise InputError("A selected product no longer exists.")
             cur.execute("SELECT COALESCE(SUM(Quantity), 0) AS r FROM RESERVATION "
                         "WHERE ProductID = %s AND Status = 'Active'", (pid,))
             reserved = cur.fetchone()["r"]
             if qty > p["Stock"] - reserved:
-                raise ValueError("Not enough available stock for " + p["ProductName"])
+                raise InputError("Not enough available stock for " + p["ProductName"])
             cur.execute("""INSERT INTO SALE_ITEM (SaleID, ProductID, Quantity, UnitPrice)
                            VALUES (%s, %s, %s, %s)""",
                         (sale_id, pid, qty, p["Price"]))
@@ -338,7 +476,7 @@ def new_sale():
             total += p["Price"] * qty
 
         if paid > total:
-            raise ValueError("Payment is more than the sale total.")
+            raise InputError("Payment is more than the sale total.")
         if paid > 0:
             cur.execute("INSERT INTO PAYMENT (SaleID, Amount) VALUES (%s, %s)",
                         (sale_id, paid))
@@ -347,13 +485,22 @@ def new_sale():
         flash(f"Sale #{sale_id} recorded. Total: ₱{total:,.2f}", "ok")
     except Exception as e:
         conn.rollback()   # undo everything: no sale, no stock change
-        flash("Sale not saved: " + str(e), "error")
+        flash("Sale not saved: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/sales")
 
+
 # ---------- FISH CARE & HEALTH ----------
 HEALTH_STATUSES = ["Healthy", "Observation", "Sick", "Quarantine"]
+
+
+def require_fish(cur, pid):
+    """BR16: only products in a fish category can have care guides or health logs."""
+    cur.execute("""SELECT 1 FROM PRODUCT p JOIN CATEGORY c ON p.CategoryID = c.CategoryID
+                   WHERE p.ProductID = %s AND c.IsFish""", (pid,))
+    if not cur.fetchone():
+        raise InputError("Fish care is only for products in a fish category.")
 
 
 @app.route("/fish")
@@ -369,7 +516,7 @@ def fish():
         FROM PRODUCT p
         JOIN CATEGORY c ON p.CategoryID = c.CategoryID
         LEFT JOIN FISH_CARE fc ON fc.ProductID = p.ProductID
-        WHERE c.CategoryName <> 'Supplies'
+        WHERE c.IsFish
         ORDER BY p.ProductName
     """)
     rows = cur.fetchall()
@@ -383,7 +530,7 @@ def fish_detail(pid):
     cur = conn.cursor()
     cur.execute("""SELECT p.*, c.CategoryName FROM PRODUCT p
                    JOIN CATEGORY c ON p.CategoryID = c.CategoryID
-                   WHERE p.ProductID = %s""", (pid,))
+                   WHERE p.ProductID = %s AND c.IsFish""", (pid,))
     p = cur.fetchone()
     if not p:
         conn.close()
@@ -406,15 +553,17 @@ def add_health(pid):
     conn = get_conn()
     try:
         cur = conn.cursor()
+        require_fish(cur, pid)
         cur.execute("""INSERT INTO FISH_HEALTH_LOG (ProductID, UserID, Status, Notes)
                        VALUES (%s, %s, %s, %s)""",
-                    (pid, session["user_id"], request.form["status"],
+                    (pid, session["user_id"],
+                     choice(request.form.get("status"), "health status", HEALTH_STATUSES),
                      request.form.get("notes") or None))
         conn.commit()
         flash("Health status recorded.", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Could not save: " + str(e), "error")
+        flash("Could not save: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect(f"/fish/{pid}")
@@ -425,7 +574,19 @@ def save_care(pid):
     f = request.form
     conn = get_conn()
     try:
+        tmin = optional_decimal(f.get("tempmin"), "minimum temperature", 0, 99)
+        tmax = optional_decimal(f.get("tempmax"), "maximum temperature", 0, 99)
+        phmin = optional_decimal(f.get("phmin"), "minimum pH", 0, 14)
+        phmax = optional_decimal(f.get("phmax"), "maximum pH", 0, 14)
+        if tmin is not None and tmax is not None and tmin > tmax:
+            raise InputError("Minimum temperature cannot be higher than the maximum.")
+        if phmin is not None and phmax is not None and phmin > phmax:
+            raise InputError("Minimum pH cannot be higher than the maximum.")
+        tips = text_field(f.get("care_tips"), "care tips")
+        causes = text_field(f.get("cause_of_death"), "common causes of death")
+        facts = text_field(f.get("fun_facts"), "fun facts")
         cur = conn.cursor()
+        require_fish(cur, pid)
         cur.execute("""
             INSERT INTO FISH_CARE (ProductID, TempMin, TempMax, PhMin, PhMax,
                                    CareTips, CauseOfDeath, FunFacts)
@@ -436,17 +597,17 @@ def save_care(pid):
                 CareTips = EXCLUDED.CareTips,
                 CauseOfDeath = EXCLUDED.CauseOfDeath,
                 FunFacts = EXCLUDED.FunFacts
-        """, (pid, f.get("tempmin") or None, f.get("tempmax") or None,
-              f.get("phmin") or None, f.get("phmax") or None,
-              f["care_tips"], f["cause_of_death"], f["fun_facts"]))
+        """, (pid, tmin, tmax, phmin, phmax, tips, causes, facts))
         conn.commit()
         flash("Care guide saved.", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Could not save: " + str(e), "error")
+        flash("Could not save: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect(f"/fish/{pid}")
+
+
 # ---------- PAYMENT HELPERS ----------
 def sale_totals(cur, sale_id):
     """Total of a sale, and everything paid on it (including deposits on its reservation)."""
@@ -467,15 +628,15 @@ def pay_sale(sid):
     conn = get_conn()
     try:
         cur = conn.cursor()
-        amount = Decimal(request.form["amount"])
+        amount = money(request.form.get("amount"), "payment")
         cur.execute("SELECT 1 FROM SALE WHERE SaleID = %s FOR UPDATE", (sid,))
         if not cur.fetchone():
-            raise ValueError("Sale not found.")
+            raise InputError("Sale not found.")
         total, paid = sale_totals(cur, sid)
         if amount <= 0:
-            raise ValueError("Payment must be more than 0.")
+            raise InputError("Payment must be more than 0.")
         if amount > total - paid:
-            raise ValueError(f"Payment is more than the balance (₱{total - paid:,.2f}).")
+            raise InputError(f"Payment is more than the balance (₱{total - paid:,.2f}).")
         cur.execute("INSERT INTO PAYMENT (SaleID, Amount) VALUES (%s, %s)", (sid, amount))
         conn.commit()
         if paid + amount >= total:
@@ -484,7 +645,7 @@ def pay_sale(sid):
             flash(f"Payment of ₱{amount:,.2f} recorded. Balance: ₱{total - paid - amount:,.2f}", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Payment not saved: " + str(e), "error")
+        flash("Payment not saved: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect(request.referrer or "/sales")
@@ -528,28 +689,29 @@ def new_reservation():
     conn = get_conn()
     try:
         cur = conn.cursor()
-        pid = int(f["product"])
-        qty = int(f["quantity"])
-        deposit = Decimal(f.get("deposit") or "0")
-        if qty <= 0:
-            raise ValueError("Quantity must be at least 1.")
+        customer = record_id(f.get("customer"), "customer")
+        pid = record_id(f.get("product"), "product")
+        qty = whole_number(f.get("quantity"), "quantity", 1)
+        deposit = money(f.get("deposit"), "deposit", allow_zero=True, blank_ok=True)
 
         # lock the product so two owners can't hold the same stock (BR3, BR8)
         cur.execute("SELECT ProductName, Price, Stock FROM PRODUCT "
                     "WHERE ProductID = %s FOR UPDATE", (pid,))
         p = cur.fetchone()
+        if not p:
+            raise InputError("The selected product no longer exists.")
         cur.execute("SELECT COALESCE(SUM(Quantity), 0) AS r FROM RESERVATION "
                     "WHERE ProductID = %s AND Status = 'Active'", (pid,))
         reserved = cur.fetchone()["r"]
         if qty > p["Stock"] - reserved:
-            raise ValueError("Not enough available stock for " + p["ProductName"])
+            raise InputError("Not enough available stock for " + p["ProductName"])
         total = p["Price"] * qty
         if deposit > total:
-            raise ValueError("Deposit is more than the reservation total.")
+            raise InputError("Deposit is more than the reservation total.")
 
         cur.execute("""INSERT INTO RESERVATION (CustomerID, ProductID, Quantity)
                        VALUES (%s, %s, %s) RETURNING ReservationID""",
-                    (f["customer"], pid, qty))
+                    (customer, pid, qty))
         rid = cur.fetchone()["ReservationID"]
         if deposit > 0:
             cur.execute("INSERT INTO PAYMENT (ReservationID, Amount) VALUES (%s, %s)",
@@ -558,7 +720,7 @@ def new_reservation():
         flash(f"Reservation #{rid} created for {p['ProductName']}.", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Reservation not saved: " + str(e), "error")
+        flash("Reservation not saved: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/reservations")
@@ -569,7 +731,7 @@ def pay_reservation(rid):
     conn = get_conn()
     try:
         cur = conn.cursor()
-        amount = Decimal(request.form["amount"])
+        amount = money(request.form.get("amount"), "payment")
         cur.execute("""
             SELECT r.Status, r.Quantity * p.Price AS total,
                    COALESCE((SELECT SUM(Amount) FROM PAYMENT
@@ -579,18 +741,18 @@ def pay_reservation(rid):
         """, (rid,))
         r = cur.fetchone()
         if not r or r["Status"] != "Active":
-            raise ValueError("Payments can only be added to active reservations.")
+            raise InputError("Payments can only be added to active reservations.")
         if amount <= 0:
-            raise ValueError("Payment must be more than 0.")
+            raise InputError("Payment must be more than 0.")
         if amount > r["total"] - r["paid"]:
-            raise ValueError(f"Payment is more than the balance (₱{r['total'] - r['paid']:,.2f}).")
+            raise InputError(f"Payment is more than the balance (₱{r['total'] - r['paid']:,.2f}).")
         cur.execute("INSERT INTO PAYMENT (ReservationID, Amount) VALUES (%s, %s)",
                     (rid, amount))
         conn.commit()
         flash(f"Payment of ₱{amount:,.2f} recorded on reservation #{rid}.", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Payment not saved: " + str(e), "error")
+        flash("Payment not saved: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/reservations")
@@ -604,7 +766,7 @@ def cancel_reservation(rid):
         cur.execute("UPDATE RESERVATION SET Status = 'Cancelled' "
                     "WHERE ReservationID = %s AND Status = 'Active'", (rid,))
         if cur.rowcount == 0:
-            raise ValueError("Only active reservations can be cancelled.")
+            raise InputError("Only active reservations can be cancelled.")
         cur.execute("SELECT COALESCE(SUM(Amount), 0) AS paid FROM PAYMENT "
                     "WHERE ReservationID = %s", (rid,))
         paid = cur.fetchone()["paid"]
@@ -615,7 +777,7 @@ def cancel_reservation(rid):
         flash(msg, "ok")
     except Exception as e:
         conn.rollback()
-        flash("Could not cancel: " + str(e), "error")
+        flash("Could not cancel: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/reservations")
@@ -634,7 +796,7 @@ def complete_reservation(rid):
         """, (rid,))
         r = cur.fetchone()
         if not r or r["Status"] != "Active":
-            raise ValueError("Only active reservations can be completed.")
+            raise InputError("Only active reservations can be completed.")
 
         # stock held for other customers must stay untouched
         cur.execute("""SELECT COALESCE(SUM(Quantity), 0) AS o FROM RESERVATION
@@ -642,11 +804,13 @@ def complete_reservation(rid):
                     (r["ProductID"], rid))
         others = cur.fetchone()["o"]
         if r["Quantity"] > r["Stock"] - others:
-            raise ValueError("Not enough stock to complete this reservation.")
+            raise InputError("Not enough stock to complete this reservation.")
 
         cur.execute("""INSERT INTO SALE (UserID, CustomerID, Channel, SaleType)
                        VALUES (%s, %s, %s, %s) RETURNING SaleID""",
-                    (session["user_id"], r["CustomerID"], f["channel"], f["sale_type"]))
+                    (session["user_id"], r["CustomerID"],
+                     choice(f.get("channel"), "channel", CHANNELS),
+                     choice(f.get("sale_type"), "sale type", SALE_TYPES)))
         sale_id = cur.fetchone()["SaleID"]
         cur.execute("""INSERT INTO SALE_ITEM (SaleID, ProductID, Quantity, UnitPrice)
                        VALUES (%s, %s, %s, %s)""",
@@ -660,10 +824,12 @@ def complete_reservation(rid):
         flash(f"Reservation #{rid} completed as Sale #{sale_id}. Check Sales for the balance.", "ok")
     except Exception as e:
         conn.rollback()
-        flash("Could not complete: " + str(e), "error")
+        flash("Could not complete: " + error_text(e), "error")
     finally:
         conn.close()
     return redirect("/reservations")
+
+
 # ---------- REPORTS ----------
 @app.route("/reports")
 def reports():
@@ -742,6 +908,8 @@ def low_stock():
     rows = cur.fetchall()
     conn.close()
     return render_template("low_stock.html", products=rows)
+
+
 # ---------- SALE DETAILS ----------
 @app.route("/sales/<int:sid>")
 def sale_detail(sid):
@@ -787,5 +955,7 @@ def sale_detail(sid):
     return render_template("sale_detail.html", sale=sale, items=items,
                            payments=payments, reservation=reservation,
                            total=total, paid=paid)
+
+
 if __name__ == "__main__":
     app.run(host=os.getenv("HOST", "127.0.0.1"), port=5000)
