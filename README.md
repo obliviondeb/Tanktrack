@@ -108,30 +108,40 @@ Tanktrack/
 │
 ├── .env.example
 ├── .gitignore
+├── add_isfish_column.py
 ├── app.py
 ├── chang_password.py
+├── check_tables.py
 ├── create_user.py
 ├── db.py
+├── import_schema.py
+├── prepare_schema.py
 ├── README.md
 ├── requirements.txt
 ├── schema.sql
-└── Tanktrack.py
+├── schema_render.sql
+└── test_login.py
 ```
 
 ### File and Folder Description
 
 | File/Folder | Description |
 |---|---|
-| `database/` | Contains additional SQL scripts for database tables. |
-| `static/` | Stores static files such as CSS stylesheets. |
-| `templates/` | Contains HTML templates used for the web interface. |
-| `.env.example` | Provides a template for environment variables. |
-| `.gitignore` | Specifies files and folders excluded from Git. |
-| `app.py` | Main Flask application. |
-| `chang_password.py` | Handles password-changing functionality. |
-| `create_user.py` | Script for creating user accounts. |
-| `db.py` | Handles PostgreSQL database connections. |
-| `README.md` | Contains project information and setup instructions. |
-| `requirements.txt` | Lists the Python dependencies. |
-| `schema.sql` | Contains the PostgreSQL database structure. |
-| `Tanktrack.py` | Additional Python file included in the repository. |
+| `database/` | Contains the original table design script. |
+| `static/` | Stores static files such as the CSS stylesheet. |
+| `templates/` | Contains the HTML templates for each page of the web interface. |
+| `.env.example` | Template for the environment variables (database connection, secret key). Copy it to `.env` and fill in your own values. |
+| `.gitignore` | Lists files and folders excluded from Git, such as `.env` and `venv/`. |
+| `add_isfish_column.py` | Updates an existing database: adds the `IsFish` column to `CATEGORY` and inserts the default categories, marking which ones are fish. |
+| `app.py` | Main Flask application: pages, form handling, input validation, login and logout. |
+| `chang_password.py` | Resets an account's password from the terminal. |
+| `check_tables.py` | Lists the tables in the connected database, to confirm the schema was imported. |
+| `create_user.py` | Creates an owner account from the terminal (password of at least 12 characters). |
+| `db.py` | Connects to the PostgreSQL database using the settings in `.env`. |
+| `import_schema.py` | Imports `schema_render.sql` into the database set in `.env`; used to set up the database on Render. |
+| `prepare_schema.py` | Creates `schema_render.sql` from `schema.sql` by removing the `\restrict` and `\unrestrict` lines, which only work in `psql`. |
+| `README.md` | Project information and setup instructions. |
+| `requirements.txt` | Lists the Python dependencies, including Gunicorn for running the app on Render. |
+| `schema.sql` | PostgreSQL database structure and default categories. |
+| `schema_render.sql` | Copy of `schema.sql` without the `psql`-only lines, used by `import_schema.py`. |
+| `test_login.py` | Troubleshooting tool that checks whether a username exists and its password matches. |
